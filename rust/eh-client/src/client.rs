@@ -712,7 +712,28 @@ mod attest {
 
 #[cfg(not(windows))]
 mod attest {
+    use crate::error::{Error, Result};
+    use crate::wire;
+
     pub struct Bundle;
+
+    impl Bundle {
+        pub fn ek_info(&self) -> wire::EkInfo {
+            unreachable!()
+        }
+
+        pub fn activation_proof(
+            &self,
+            _blob: &wire::ActivationBlob,
+            _nonce_hex: &str,
+        ) -> Result<String> {
+            Err(Error::Tpm("TPM unavailable on this platform".into()))
+        }
+
+        pub fn quote(&self, _nonce_bytes: &[u8]) -> Result<wire::QuoteInfo> {
+            Err(Error::Tpm("TPM unavailable on this platform".into()))
+        }
+    }
 }
 
 #[cfg(all(test, windows))]

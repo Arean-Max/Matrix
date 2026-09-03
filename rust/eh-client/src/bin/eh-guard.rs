@@ -1,6 +1,6 @@
 use std::env;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -113,10 +113,29 @@ fn main() -> ExitCode {
 
     let mut cfg = Config::new(&guard_cfg.server, &license, data_dir);
     if let Some(ref ca) = guard_cfg.ca_file {
-        cfg.http.ca_pem_path = Some(ca.clone());
+        let pem = match fs::read(ca) {
+            Ok(b) => b,
+            Err(e) => {
+                eprintln!("eh-guard: cannot read ca_file {}: {e}", ca.display());
+                return ExitCode::from(1);
+            }
+        };
+        cfg.http.ca_pem = Some(pem);
     }
     if let Some(ref pin) = guard_cfg.spki_pin {
-        cfg.http.spki_pin_hex = Some(pin.clone());
+        let cleaned = pin.strip_prefix("sha256:").unwrap_or(pin).trim();
+        let bytes = match hex::decode(cleaned) {
+            Ok(b) if b.len() == 32 => {
+                let mut arr = [0u8; 32];
+                arr.copy_from_slice(&b);
+                arr
+            }
+            _ => {
+                eprintln!("eh-guard: invalid spki_pin (expected 64 hex chars)");
+                return ExitCode::from(1);
+            }
+        };
+        cfg.http.spki_pin = Some(bytes);
     }
     cfg.use_tpm = !guard_cfg.no_tpm;
     if let Some(ref pid) = guard_cfg.package_id {
@@ -150,12 +169,11 @@ fn main() -> ExitCode {
         }
     }
 
-    if let Err(e) = client.verify() {
+    if let Err(e) = client.ensure_session() {
         if !needs_activation {
-            // Re-attempt activation in case session was revoked or expired on server
             match client.activate(args.code.as_deref()) {
                 Ok(Activation::Ready) => {
-                    if let Err(e) = client.verify() {
+                    if let Err(e) = client.ensure_session() {
                         eprintln!("eh-guard: client: {e}");
                         return ExitCode::from(1);
                     }

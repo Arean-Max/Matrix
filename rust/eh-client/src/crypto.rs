@@ -6,6 +6,7 @@ use hmac::{Hmac, Mac};
 use rand::rngs::OsRng;
 use sha2::{Digest, Sha256};
 use x25519_dalek::{PublicKey as X25519Public, StaticSecret};
+use zeroize::Zeroize;
 
 use crate::error::{Error, Result};
 
@@ -51,6 +52,15 @@ pub struct SessionKeys {
     pub pop_public: VerifyingKey,
     pub kem_secret: StaticSecret,
     pub kem_public: X25519Public,
+}
+
+impl Drop for SessionKeys {
+    fn drop(&mut self) {
+        let mut zero_seed = [0u8; 32];
+        self.pop_signing = SigningKey::from_bytes(&zero_seed);
+        zero_seed.zeroize();
+        self.kem_secret = StaticSecret::from([0u8; 32]);
+    }
 }
 
 impl SessionKeys {

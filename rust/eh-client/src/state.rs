@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
+use zeroize::Zeroize;
 
 use crate::dpapi;
 use crate::error::{Error, Result};
@@ -59,14 +60,14 @@ impl Drop for StateLock {
     }
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Zeroize)]
 pub struct SavedPackage {
     pub id: String,
     pub sha256: String,
     pub key_hex: String,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Zeroize)]
 pub struct SavedSession {
     pub session_id: String,
     pub pop_seed_hex: String,
@@ -81,21 +82,38 @@ pub struct SavedSession {
     pub package: Option<SavedPackage>,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Zeroize)]
 pub struct SavedState {
     pub version: u32,
     pub fingerprint: String,
     pub session: Option<SavedSession>,
 }
 
+impl Drop for SavedPackage {
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
+impl Drop for SavedSession {
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
+impl Drop for SavedState {
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
 impl SavedState {
     pub fn load(dir: &Path) -> Result<SavedState> {
         let path = dir.join(STATE_FILE);
         if !path.exists() {
-            return Ok(SavedState {
-                version: STATE_VERSION,
-                ..Default::default()
-            });
+            let mut st = SavedState::default();
+            st.version = STATE_VERSION;
+            return Ok(st);
         }
         let sealed = std::fs::read(&path)
             .map_err(|e| Error::State(format!("read {}: {e}", path.display())))?;

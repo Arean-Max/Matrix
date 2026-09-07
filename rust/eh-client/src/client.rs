@@ -4,6 +4,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use base64::Engine as _;
 use ed25519_dalek::SigningKey;
 use x25519_dalek::{PublicKey as X25519Public, StaticSecret};
+use zeroize::Zeroize;
 
 use crate::crypto::SessionKeys;
 use crate::error::{Error, Result};
@@ -22,6 +23,12 @@ pub struct Config {
     pub package_id: Option<String>,
     pub package_file: Option<PathBuf>,
     pub use_tpm: bool,
+}
+
+impl Drop for Config {
+    fn drop(&mut self) {
+        self.license_key.zeroize();
+    }
 }
 
 impl Config {
@@ -68,6 +75,16 @@ impl Session {
 
     pub fn package(&self) -> Option<&SavedPackage> {
         self.package.as_ref()
+    }
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        self.ack.zeroize();
+        self.vm_seed.zeroize();
+        if let Some(ref mut p) = self.package {
+            p.zeroize();
+        }
     }
 }
 
@@ -621,8 +638,8 @@ fn session_from_saved(saved: SavedSession) -> Result<Session> {
     let kem_secret = StaticSecret::from(kem);
     let kem_public = X25519Public::from(&kem_secret);
     Ok(Session {
-        id: saved.session_id,
-        trust: saved.trust,
+        id: saved.session_id.clone(),
+        trust: saved.trust.clone(),
         lease_exp: saved.lease_exp,
         offline_grace_s: saved.offline_grace_s,
         heartbeat_interval_s: saved.heartbeat_interval_s,
@@ -632,10 +649,10 @@ fn session_from_saved(saved: SavedSession) -> Result<Session> {
             kem_secret,
             kem_public,
         },
-        ack: saved.ack,
+        ack: saved.ack.clone(),
         seq: saved.seq,
         vm_seed: hex32(&saved.vm_seed)?,
-        package: saved.package,
+        package: saved.package.clone(),
     })
 }
 

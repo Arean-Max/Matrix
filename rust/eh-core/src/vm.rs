@@ -3,6 +3,8 @@ use std::fmt;
 
 use hmac::{Hmac, Mac};
 use sha2::{Digest, Sha256};
+use subtle::ConstantTimeEq;
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use crate::{MAGIC, MAX_STEPS, WORD};
 
@@ -107,6 +109,7 @@ impl Bytecode {
     }
 }
 
+#[derive(Zeroize, ZeroizeOnDrop)]
 pub struct Vm {
     seed: [u8; WORD],
     inputs: Vec<[u8; WORD]>,
@@ -122,8 +125,8 @@ impl Vm {
     }
 
     pub fn run(&self, prog: &Bytecode) -> Result<Vec<u8>, VmError> {
-        let mut stack: Vec<[u8; WORD]> = Vec::with_capacity(64);
-        let mut mem = [[0u8; WORD]; MEM_SLOTS];
+        let mut stack: Zeroizing<Vec<[u8; WORD]>> = Zeroizing::new(Vec::with_capacity(64));
+        let mut mem = Zeroizing::new([[0u8; WORD]; MEM_SLOTS]);
         let mut out: Vec<u8> = Vec::new();
         let code = &prog.code;
         let mut pc: usize = 0;
@@ -219,7 +222,8 @@ impl Vm {
                 op::CMP => {
                     let b = pop(&mut stack)?;
                     let a = pop(&mut stack)?;
-                    let r = if a == b { [0xFFu8; WORD] } else { [0u8; WORD] };
+                    let eq = bool::from(a.ct_eq(&b));
+                    let r = if eq { [0xFFu8; WORD] } else { [0u8; WORD] };
                     push(&mut stack, r)?;
                 }
                 op::JNZ => {

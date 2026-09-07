@@ -30,6 +30,8 @@ serde_json.workspace = true
 hex.workspace = true
 base64.workspace = true
 thiserror.workspace = true
+zeroize.workspace = true
+subtle.workspace = true
 ureq = { version = "2", default-features = false, features = ["tls"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 rustls-webpki = "0.103"

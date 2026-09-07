@@ -8,6 +8,8 @@ description = "Event Horizon protected-runtime VM and assembler"
 [dependencies]
 sha2.workspace = true
 hmac.workspace = true
+zeroize.workspace = true
+subtle.workspace = true
 
 [dev-dependencies]
 hex.workspace = true

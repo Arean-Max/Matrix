@@ -8,6 +8,7 @@ pub mod ffi;
 pub mod fingerprint;
 pub mod guard;
 pub mod http;
+pub mod integrity;
 pub mod packaging;
 pub mod state;
 pub mod wire;

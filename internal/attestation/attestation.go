@@ -7,6 +7,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rsa"
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
@@ -231,22 +232,80 @@ type Activation struct {
 	Secret    []byte
 }
 
-func MakeCredential(ekPubArea []byte, akNameHex string, secret []byte) (*Activation, error) {
-	if len(secret) != 32 {
-		return nil, fmt.Errorf("attestation: secret must be 32 bytes, got %d", len(secret))
-	}
+func CheckEK(ekPubArea []byte) (*gotpm.TPMTPublic, crypto.PublicKey, error) {
 	ekPub, err := gotpm.Unmarshal[gotpm.TPMTPublic](ekPubArea)
 	if err != nil {
-		return nil, fmt.Errorf("attestation: decode ek: %w", err)
+		return nil, nil, reject("decode ek public: %v", err)
 	}
 	switch ekPub.Type {
 	case gotpm.TPMAlgRSA, gotpm.TPMAlgECC:
 	default:
-		return nil, fmt.Errorf("attestation: ek type 0x%x is not RSA or ECC", ekPub.Type)
+		return nil, nil, reject("ek type 0x%x is not RSA or ECC", ekPub.Type)
+	}
+	if ekPub.NameAlg != gotpm.TPMAlgSHA256 {
+		return nil, nil, reject("ek nameAlg 0x%x, want sha256", ekPub.NameAlg)
+	}
+	a := ekPub.ObjectAttributes
+	if !a.Restricted || !a.Decrypt || !a.FixedTPM || !a.FixedParent || !a.SensitiveDataOrigin {
+		return nil, nil, reject("ek lacks restricted/decrypt/fixedTPM/fixedParent/sensitiveDataOrigin")
+	}
+	if a.SignEncrypt {
+		return nil, nil, reject("ek is a signing key")
+	}
+	if !canonicalPublic(ekPub, ekPubArea) {
+		return nil, nil, reject("decode ek public: non-canonical encoding")
 	}
 	ekKey, err := gotpm.Pub(*ekPub)
 	if err != nil {
-		return nil, fmt.Errorf("attestation: ek key: %w", err)
+		return nil, nil, reject("ek key: %v", err)
+	}
+	switch k := ekKey.(type) {
+	case *rsa.PublicKey:
+		if k.N.BitLen() < 2048 {
+			return nil, nil, reject("ek rsa key size %d < 2048", k.N.BitLen())
+		}
+	case *ecdsa.PublicKey:
+		if k.Curve != elliptic.P256() && k.Curve != elliptic.P384() {
+			return nil, nil, reject("ek ecc curve %s not supported", k.Curve.Params().Name)
+		}
+	default:
+		return nil, nil, reject("unsupported ek key type")
+	}
+	return ekPub, ekKey, nil
+}
+
+func VerifyEKCert(ekCertDER, ekPubArea []byte, roots *x509.CertPool) error {
+	if roots == nil {
+		return reject("ek cert root pool is required")
+	}
+	cert, err := x509.ParseCertificate(ekCertDER)
+	if err != nil {
+		return reject("parse ek cert: %v", err)
+	}
+	if _, err := cert.Verify(x509.VerifyOptions{
+		Roots:     roots,
+		KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageAny},
+	}); err != nil {
+		return reject("verify ek cert chain: %v", err)
+	}
+	_, ekKey, err := CheckEK(ekPubArea)
+	if err != nil {
+		return err
+	}
+	eq, ok := cert.PublicKey.(interface{ Equal(crypto.PublicKey) bool })
+	if !ok || !eq.Equal(ekKey) {
+		return reject("ek cert public key does not match ek public area")
+	}
+	return nil
+}
+
+func MakeCredential(ekPubArea []byte, akNameHex string, secret []byte) (*Activation, error) {
+	if len(secret) != 32 {
+		return nil, fmt.Errorf("attestation: secret must be 32 bytes, got %d", len(secret))
+	}
+	_, ekKey, err := CheckEK(ekPubArea)
+	if err != nil {
+		return nil, err
 	}
 
 	nameBytes, err := hex.DecodeString(akNameHex)

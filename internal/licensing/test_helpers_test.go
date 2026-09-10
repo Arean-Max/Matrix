@@ -29,6 +29,7 @@ import (
 )
 
 const akAttrs = 0x00050072
+const ekAttrs = 0x00030072
 
 const testNow = int64(1_700_000_000)
 

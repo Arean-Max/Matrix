@@ -37,7 +37,7 @@ func TestChallengeValidation(t *testing.T) {
 	}
 
 	ekPriv := genRSA(t)
-	ekArea := rsaPublicArea(&ekPriv.PublicKey, akAttrs, 0x000B)
+	ekArea := rsaPublicArea(&ekPriv.PublicKey, ekAttrs, 0x000B)
 	sum := sha256.Sum256(ekArea)
 	akPriv := genRSA(t)
 	akArea := rsaPublicArea(&akPriv.PublicKey, akAttrs, 0x000B)

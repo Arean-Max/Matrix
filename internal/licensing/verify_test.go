@@ -164,7 +164,7 @@ func TestVerifyWithFullAttestation(t *testing.T) {
 	k := newClientKeys(t)
 
 	ekPriv := genRSA(t)
-	ekArea := rsaPublicArea(&ekPriv.PublicKey, akAttrs, 0x000B)
+	ekArea := rsaPublicArea(&ekPriv.PublicKey, ekAttrs, 0x000B)
 	eksum := sha256.Sum256(ekArea)
 	ekHash := hex.EncodeToString(eksum[:])
 	akPriv := genRSA(t)
@@ -218,7 +218,7 @@ func TestVerifyWithFullAttestation(t *testing.T) {
 	}
 
 	otherEK := genRSA(t)
-	otherArea := rsaPublicArea(&otherEK.PublicKey, akAttrs, 0x000B)
+	otherArea := rsaPublicArea(&otherEK.PublicKey, ekAttrs, 0x000B)
 	otherSum := sha256.Sum256(otherArea)
 	other := &wire.EKInfo{
 		EKHash: hex.EncodeToString(otherSum[:]),

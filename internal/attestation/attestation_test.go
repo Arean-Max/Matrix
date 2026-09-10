@@ -20,6 +20,7 @@ import (
 )
 
 const akAttrs = 0x00050072
+const ekAttrs = 0x00030072
 
 func appendU16(b []byte, v uint16) []byte { return append(b, byte(v>>8), byte(v)) }
 func appendU32(b []byte, v uint32) []byte {
@@ -288,7 +289,7 @@ func TestVerifyQuoteRejections(t *testing.T) {
 
 func TestMakeCredentialRSA(t *testing.T) {
 	ek := genRSA(t)
-	ekArea := rsaPublicArea(&ek.PublicKey, 0x00050072, 0x000B)
+	ekArea := rsaPublicArea(&ek.PublicKey, ekAttrs, 0x000B)
 
 	ak := genRSA(t)
 	akArea := rsaPublicArea(&ak.PublicKey, akAttrs, 0x000B)
@@ -357,7 +358,7 @@ func TestMakeCredentialECC(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ekArea := eccPublicArea(&ek.PublicKey, 0x00050072)
+	ekArea := eccPublicArea(&ek.PublicKey, ekAttrs)
 
 	ak := genRSA(t)
 	akArea := rsaPublicArea(&ak.PublicKey, akAttrs, 0x000B)
@@ -381,7 +382,7 @@ func TestMakeCredentialECC(t *testing.T) {
 
 func TestMakeCredentialRejections(t *testing.T) {
 	ek := genRSA(t)
-	ekArea := rsaPublicArea(&ek.PublicKey, 0x00050072, 0x000B)
+	ekArea := rsaPublicArea(&ek.PublicKey, ekAttrs, 0x000B)
 	ak := genRSA(t)
 	akName := hex.EncodeToString(nameOf(t, rsaPublicArea(&ak.PublicKey, akAttrs, 0x000B)))
 

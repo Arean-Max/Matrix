@@ -39,6 +39,8 @@ pub struct GuardConfig {
     pub kill_on_lease_expiry: bool,
     #[serde(default)]
     pub min_trust: Option<String>,
+    #[serde(default)]
+    pub allow_debugger: bool,
 }
 
 fn default_kill_on_lease_expiry() -> bool {

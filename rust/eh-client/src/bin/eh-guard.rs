@@ -97,6 +97,11 @@ fn main() -> ExitCode {
         }
     };
 
+    if !guard_cfg.allow_debugger && eh_client::integrity::is_debugger_attached() {
+        eprintln!("eh-guard: debugger detected");
+        return ExitCode::from(1);
+    }
+
     let license = match guard_cfg.resolve_license() {
         Ok(l) => l,
         Err(e) => {
@@ -194,6 +199,23 @@ fn main() -> ExitCode {
         }
     }
 
+    if let Some(ref required) = guard_cfg.min_trust {
+        let actual = client
+            .session()
+            .map(|s| s.trust.as_str())
+            .unwrap_or("unattested");
+        let rank = |t: &str| match t {
+            "tpm-attested" => 3,
+            "tpm-quote" => 2,
+            "ek-bound" => 1,
+            _ => 0,
+        };
+        if rank(actual) < rank(required) {
+            eprintln!("eh-guard: trust level '{actual}' below required '{required}'");
+            return ExitCode::from(1);
+        }
+    }
+
     let mut _file_guard: Option<StagedFileGuard> = None;
     let exec_path = if guard_cfg.package_file.is_some() {
         let payload = match client.payload() {
@@ -203,6 +225,7 @@ fn main() -> ExitCode {
                 return ExitCode::from(1);
             }
         };
+        let expected_hash = eh_client::crypto::sha256(payload);
         let staging_dir = guard_cfg.staging_dir.clone().unwrap_or_else(|| {
             env::temp_dir().join(format!(".eh_stage_{}", std::process::id()))
         });
@@ -212,13 +235,31 @@ fn main() -> ExitCode {
         rand::thread_rng().fill_bytes(&mut nonce);
         let nonce_hex = hex::encode(nonce);
         let staged_file = staging_dir.join(format!("eh_staged_{}_{}.exe", std::process::id(), nonce_hex));
-        if let Err(e) = fs::write(&staged_file, payload) {
+        let write_res = {
+            use std::io::Write;
+            let mut opts = fs::OpenOptions::new();
+            opts.write(true).create_new(true);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::OpenOptionsExt;
+                opts.mode(0o700);
+            }
+            opts.open(&staged_file).and_then(|mut f| {
+                f.write_all(payload)?;
+                f.sync_all()
+            })
+        };
+        if let Err(e) = write_res {
             eprintln!("eh-guard: failed to write staged executable: {e}");
             return ExitCode::from(1);
         }
         _file_guard = Some(StagedFileGuard {
             path: staged_file.clone(),
         });
+        if let Err(e) = eh_client::integrity::verify_file_sha256(&staged_file, &expected_hash) {
+            eprintln!("eh-guard: staged payload verification failed: {e}");
+            return ExitCode::from(1);
+        }
         staged_file
     } else {
         guard_cfg.executable.clone().unwrap()
@@ -251,6 +292,13 @@ fn main() -> ExitCode {
 
     let mut last_hb = Instant::now();
     let status = loop {
+        if !guard_cfg.allow_debugger && eh_client::integrity::is_debugger_attached() {
+            eprintln!("eh-guard: debugger attached; terminating protected process");
+            let _ = child.kill();
+            let _ = child.wait();
+            return ExitCode::from(1);
+        }
+
         match child.try_wait() {
             Ok(Some(status)) => break Ok(status),
             Ok(None) => {}

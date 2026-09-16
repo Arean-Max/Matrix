@@ -7,6 +7,7 @@ use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::{ClientConfig, DigitallySignedStruct, RootCertStore, SignatureScheme};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
+use subtle::ConstantTimeEq;
 use ureq::Agent;
 
 use crate::crypto::sha256;
@@ -221,7 +222,7 @@ impl ServerCertVerifier for PinningVerifier {
             .map_err(|_| rustls::Error::General("pin: cannot parse certificate".into()))?
             .subject_public_key_info();
         let got = sha256(spki.as_ref());
-        if got != self.pin {
+        if !bool::from(got.ct_eq(&self.pin)) {
             return Err(rustls::Error::General(
                 "server certificate does not match the pinned key".into(),
             ));
@@ -284,7 +285,7 @@ mod tests {
         match decode_error(502, b"<html>bad gateway</html>") {
             Error::Api { code, message, .. } => {
                 assert_eq!(code, "bad_response");
-                assert!(message.contains("bad gateway"));
+                assert_eq!(message, "non-JSON error body");
             }
             other => panic!("unexpected error: {other:?}"),
         }

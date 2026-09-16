@@ -419,3 +419,23 @@ func TestCheckAKNeverPanics(t *testing.T) {
 		}()
 	}
 }
+
+func TestCheckEKRejectsWeakAndSigningKeys(t *testing.T) {
+	ek := genRSA(t)
+	signingArea := rsaPublicArea(&ek.PublicKey, akAttrs, 0x000B)
+	if _, _, err := CheckEK(signingArea); err == nil {
+		t.Fatal("signing key accepted as EK")
+	}
+	weakKey, err := rsa.GenerateKey(rand.Reader, 1024)
+	if err != nil {
+		t.Fatal(err)
+	}
+	weakArea := rsaPublicArea(&weakKey.PublicKey, ekAttrs, 0x000B)
+	if _, _, err := CheckEK(weakArea); err == nil {
+		t.Fatal("1024-bit RSA key accepted as EK")
+	}
+	validArea := rsaPublicArea(&ek.PublicKey, ekAttrs, 0x000B)
+	if _, _, err := CheckEK(validArea); err != nil {
+		t.Fatalf("valid EK rejected: %v", err)
+	}
+}

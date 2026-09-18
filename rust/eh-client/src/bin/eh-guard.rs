@@ -184,8 +184,12 @@ fn main() -> ExitCode {
                     }
                 }
                 Ok(Activation::NeedOob { expires_at }) => {
-                    eprintln!("eh-guard: activation needs an out-of-band code (expires at {expires_at})");
-                    eprintln!("eh-guard: an administrator can reveal it with: ehctl license oob <license-id>");
+                    eprintln!(
+                        "eh-guard: activation needs an out-of-band code (expires at {expires_at})"
+                    );
+                    eprintln!(
+                        "eh-guard: an administrator can reveal it with: ehctl license oob <license-id>"
+                    );
                     return ExitCode::from(1);
                 }
                 Err(e) => {
@@ -226,15 +230,20 @@ fn main() -> ExitCode {
             }
         };
         let expected_hash = eh_client::crypto::sha256(payload);
-        let staging_dir = guard_cfg.staging_dir.clone().unwrap_or_else(|| {
-            env::temp_dir().join(format!(".eh_stage_{}", std::process::id()))
-        });
+        let staging_dir = guard_cfg
+            .staging_dir
+            .clone()
+            .unwrap_or_else(|| env::temp_dir().join(format!(".eh_stage_{}", std::process::id())));
         let _ = fs::create_dir_all(&staging_dir);
         use rand::RngCore;
         let mut nonce = [0u8; 8];
         rand::thread_rng().fill_bytes(&mut nonce);
         let nonce_hex = hex::encode(nonce);
-        let staged_file = staging_dir.join(format!("eh_staged_{}_{}.exe", std::process::id(), nonce_hex));
+        let staged_file = staging_dir.join(format!(
+            "eh_staged_{}_{}.exe",
+            std::process::id(),
+            nonce_hex
+        ));
         let write_res = {
             use std::io::Write;
             let mut opts = fs::OpenOptions::new();

@@ -74,8 +74,8 @@ pub fn verify_file_sha256(path: &Path, expected: &[u8; 32]) -> Result<()> {
 }
 
 pub fn current_exe_sha256() -> Result<[u8; 32]> {
-    let exe = std::env::current_exe()
-        .map_err(|e| Error::Package(format!("resolve current_exe: {e}")))?;
+    let exe =
+        std::env::current_exe().map_err(|e| Error::Package(format!("resolve current_exe: {e}")))?;
     file_sha256(&exe)
 }
 

@@ -272,4 +272,3 @@ func TestDevAllowHTTPRejectsPublicListen(t *testing.T) {
 		t.Fatalf("expected localhost to be accepted, got %v", err)
 	}
 }
-

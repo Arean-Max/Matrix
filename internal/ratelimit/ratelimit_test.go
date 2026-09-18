@@ -61,4 +61,3 @@ func TestBoundedCapacity(t *testing.T) {
 		t.Fatalf("bucket count %d exceeded max limit 50", l.Len())
 	}
 }
-

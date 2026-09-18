@@ -211,11 +211,13 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "subtle",
  "thiserror",
  "ureq",
  "webpki-roots 0.26.11",
  "windows-sys 0.59.0",
  "x25519-dalek",
+ "zeroize",
 ]
 
 [[package]]
@@ -225,6 +227,8 @@ dependencies = [
  "hex",
  "hmac",
  "sha2",
+ "subtle",
+ "zeroize",
 ]
 
 [[package]]
